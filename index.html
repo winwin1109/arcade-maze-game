@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>復古街機版：餐飲晉升之路</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        /* --- 復古街機主題配色 --- */
+        :root {
+            --bg-color: #000000;
+            --neon-blue: #00f3ff;
+            --neon-glow: 0 0 5px #00f3ff, 0 0 10px #00f3ff, 0 0 20px #0078ff;
+            --path-color: #111111;
+            --accent: #ffcc00;
+            --danger: #ff3300;
+            --success: #00ff66;
+            --text-color: #ffffff;
+            --panel-bg: #111111;
+        }
+
+        body {
+            font-family: 'Courier New', "Microsoft JhengHei", monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding-bottom: 50px;
+        }
+
+        /* --- 標題區 --- */
+        header {
+            background-color: #111;
+            border-bottom: 2px solid var(--neon-blue);
+            width: 100%;
+            padding: 15px 0;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+            z-index: 10;
+            flex-shrink: 0;
+            margin-bottom: 30px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.6rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--neon-blue);
+            text-shadow: 0 0 5px var(--neon-blue);
+        }
+        .subtitle { font-size: 0.8rem; color: #aaa; margin-top: 5px; }
+
+        /* --- 主佈局容器 (左右排列) --- */
+        .main-layout {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 40px;
+            width: 95%;
+            max-width: 1000px;
+            flex-wrap: wrap;
+        }
+
+        /* --- 遊戲迷宮容器 --- */
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            aspect-ratio: 1;
+            background: #000;
+            border: 3px solid var(--neon-blue);
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4), inset 0 0 20px rgba(0, 243, 255, 0.2);
+            padding: 5px;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        /* --- 右側控制面板 --- */
+        .side-panel {
+            flex: 1;
+            min-width: 280px;
+            max-width: 350px;
+            background: var(--panel-bg);
+            border: 2px solid var(--accent);
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            height: auto;
+            align-self: center;
+        }
+
+        .panel-title {
+            color: var(--accent);
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 5px var(--accent);
+            border-bottom: 1px solid #333;
+            width: 100%;
+            padding-bottom: 10px;
+        }
+
+        .panel-content {
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #ddd;
+            margin-bottom: 30px;
+        }
+
+        .status-display {
+            display: none;
+            width: 100%;
+            background: #000;
+            border: 1px solid #333;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 5px;
+            color: var(--neon-blue);
+            font-weight: bold;
+        }
+
+        /* --- 迷宮網格 (7x7) --- */
+        .maze-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(7, 1fr);
+            width: 100%;
+            height: 100%;
+            gap: 2px;
+            position: relative;
+            background-color: var(--neon-blue);
+        }
+
+        .cell {
+            background-color: var(--bg-color);
+            border-radius: 2px;
+            position: relative;
+        }
+
+        .cell.path {
+            background-color: var(--path-color);
+            box-shadow: inset 0 0 5px #000;
+        }
+        
+        .cell.path::after {
+            content: '';
+            position: absolute;
+            width: 15%; height: 15%;
+            background: rgba(0, 243, 255, 0.2);
+            border-radius: 50%;
+            top: 42.5%; left: 42.5%;
+        }
+
+        /* --- 角色與終點 --- */
+        .character, .goal-marker {
+            position: absolute;
+            width: calc(14.28% - 4px);
+            height: calc(14.28% - 4px);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2rem;
+            z-index: 30;
+            transition: top 0.6s linear, left 0.6s linear;
+        }
+
+        .character {
+            filter: drop-shadow(0 0 5px var(--accent));
+        }
+
+        .goal-marker {
+            z-index: 10;
+            flex-direction: column;
+        }
+        
+        .shadow-man {
+            font-size: 2.2rem;
+            filter: brightness(0) invert(1) drop-shadow(0 0 5px #fff);
+            opacity: 0.8;
+        }
+        
+        .goal-label {
+            font-size: 0.5rem;
+            background: var(--neon-blue);
+            color: #000;
+            padding: 2px 4px;
+            border-radius: 4px;
+            margin-top: -5px;
+            font-weight: bold;
+        }
+
+        /* --- 按鈕樣式 --- */
+        .neon-btn {
+            background: var(--accent);
+            color: #000;
+            border: 2px solid var(--accent);
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 0 15px var(--accent);
+            font-family: inherit;
+            transition: 0.2s;
+            animation: pulse 1.5s infinite;
+            width: 100%;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .neon-btn:hover {
+            background: #fff;
+            border-color: #fff;
+            color: #000;
+            animation: none;
+        }
+
+        /* --- 問題彈窗 --- */
+        .question-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .q-card {
+            background: #111;
+            width: 100%; max-width: 450px;
+            padding: 25px;
+            border: 3px solid var(--accent);
+            box-shadow: 0 0 30px rgba(255, 204, 0, 0.3);
+            border-radius: 10px;
+            color: var(--text-color);
+            position: relative;
+            margin: auto;
+        }
+
+        .q-title { color: var(--accent); font-weight: bold; margin-bottom: 15px; display: block; text-shadow: 0 0 5px var(--accent); font-size: 0.9rem; }
+        .q-text { font-size: 1.1rem; margin-bottom: 25px; line-height: 1.5; font-weight: bold; }
+
+        .option-btn {
+            background: #222;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 15px;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex; align-items: center;
+            font-family: inherit;
+            box-sizing: border-box;
+            border-radius: 5px;
+        }
+
+        .option-btn:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+            color: var(--accent);
+            background: #000;
+        }
+        
+        .opt-badge {
+            background: #444; color: #fff; width: 24px; height: 24px;
+            text-align: center; line-height: 24px; margin-right: 15px; flex-shrink: 0; border-radius: 50%;
+        }
+        .option-btn:hover .opt-badge { background: var(--accent); color: #000; }
+
+        /* 結果視窗樣式 */
+        .result-title { font-size: 2rem; margin-bottom: 15px; text-shadow: 0 0 10px currentColor; }
+        .result-desc { color: #ccc; margin-bottom: 30px; font-size: 1.1rem; }
+        .action-btn {
+            padding: 12px 30px; border-radius: 5px; border: none; font-size: 1rem; cursor: pointer; color: #000; margin: 5px; font-weight: bold; font-family: inherit;
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>ARCADE MAZE: SERVICE PRO</h1>
+    <div class="subtitle">復古街機版：餐飲服務晉升之路</div>
+</header>
+
+<div class="main-layout">
+    
+    <div class="game-container">
+        <div class="maze-grid" id="grid"></div>
+
+        <div class="goal-marker" id="goalMarker">
+            <div class="shadow-man" id="shadowIcon">?</div>
+            <div class="goal-label">GOAL</div>
+        </div>
+
+        <div class="character" id="player">🧑‍🎓</div>
+    </div>
+
+    <div class="side-panel">
+        <div class="panel-title">MISSION CONTROL</div>
+        
+        <div id="introPanel">
+            <div class="panel-content">
+                歡迎來到實習生迷宮！<br><br>
+                左側是您的晉升路線圖。<br>
+                請協助學生通過 12 道服務情境考驗。<br><br>
+                <span style="color: var(--accent);">準備好開始了嗎？</span>
+            </div>
+            <button class="neon-btn" onclick="gameStart()">進入職場 (START)</button>
+        </div>
+
+        <div id="statusPanel" style="display: none; width: 100%;">
+            <div class="panel-content" style="margin-bottom: 10px;">
+                STATUS: <span style="color: var(--success);">RUNNING</span>
+            </div>
+            <div class="status-display" id="levelDisplay">
+                LEVEL 1
+            </div>
+            <div style="margin-top: 20px; font-size: 0.8rem; color: #666;">
+                請看迷宮中的題目...
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="question-modal" id="qModal">
+    <div class="q-card">
+        <span class="q-title" id="qTag">LEVEL 1</span>
+        <div class="q-text" id="qContent">Loading...</div>
+        <div id="qOptions"></div>
+    </div>
+</div>
+
+<div class="question-modal" id="resultModal">
+    <div class="q-card" style="text-align: center;" id="resultCard">
+        <h2 class="result-title" id="resTitle">GAME OVER</h2>
+        <p class="result-desc" id="resDesc">Critical Error.</p>
+        <div id="resBtns"></div>
+    </div>
+</div>
+
+<script>
+    // === 1. 題庫資料 (共 12 題) ===
+    const questions = [
+        { tag: "LEVEL 1: 迎賓", q: "客人剛進餐廳但沒預約，你應該怎麼說？", opts: [{ t: "A. 報上名字，我看是不是已預訂。", c: false }, { t: "B. 沒訂位就別進來了。", c: false }, { t: "C. 您好，歡迎光臨。請問兩位有訂位嗎？或由我幫您安排座位？", c: true }] },
+        { tag: "LEVEL 2: 帶位", q: "帶客人入座後，為了確認客人感受，你應該說：", opts: [{ t: "A. 對於今天安排的位子，兩位滿意嗎？", c: true }, { t: "B. 沒得選，就坐這裡吧！", c: false }, { t: "C. 快點坐下，今天很忙。", c: false }] },
+        { tag: "LEVEL 3: 推薦話術", q: "推薦招牌菜「蜜汁叉燒」，怎樣說最吸引人？", opts: [{ t: "A. 這是一款甜甜的豬肉。", c: false }, { t: "B. 色澤金黃，肉質鮮嫩多汁，甜而不膩。", c: true }, { t: "C. 叉燒很便宜，很多人點。", c: false }] },
+        { tag: "LEVEL 4: 五感描述", q: "用「視覺（色）」形容「北京烤鴨」，應選哪個詞？", opts: [{ t: "A. 香氣四溢", c: false }, { t: "B. 皮色紅潤、光澤油亮", c: true }, { t: "C. 外脆內嫩", c: false }] },
+        { tag: "LEVEL 5: 節慶寓意", q: "春節點「清蒸魚」，這道菜象徵甚麼？", opts: [{ t: "A. 步步高陞", c: false }, { t: "B. 年年有餘", c: true }, { t: "C. 團團圓圓", c: false }] },
+        { tag: "LEVEL 6: 特殊寓意", q: "「粉蒸肉」剛出籠熱氣騰騰，象徵甚麼？", opts: [{ t: "A. 蒸蒸日上，事業興旺", c: true }, { t: "B. 財源滾滾", c: false }, { t: "C. 花開富貴", c: false }] },
+        { tag: "LEVEL 7: 上海點心推薦", q: "推薦「小籠包」時怎麼說最專業？", opts: [{ t: "A. 這包子很大，吃一個就飽。", c: false }, { t: "B. 皮薄餡大，咬下去湯汁豐盈，鮮美可口。", c: true }, { t: "C. 這是水煮的，沒味道。", c: false }] },
+        { tag: "LEVEL 8: 川菜推薦", q: "推薦經典川菜「麻婆豆腐」，應強調什麼？", opts: [{ t: "A. 豆腐煮得很老，很有嚼勁。", c: false }, { t: "B. 這菜一點都不辣。", c: false }, { t: "C. 麻辣鮮香，豆腐口感嫩滑，特別下飯。", c: true }] },
+        { tag: "LEVEL 9: 粵式點心推薦", q: "推薦「水晶蝦餃」時，哪句描述最吸引人？", opts: [{ t: "A. 蝦餃皮白如雪，晶瑩剔透，蝦肉爽口彈牙。", c: true }, { t: "B. 就是麵粉包著蝦子蒸熟。", c: false }, { t: "C. 這蝦餃很大隻，皮很厚實。", c: false }] },
+        { tag: "LEVEL 10: 京菜推薦", q: "推薦「老北京炸醬麵」時，你應該怎麼說？", opts: [{ t: "A. 麵條很軟爛，醬料沒味道。", c: false }, { t: "B. 手擀麵條勁道，搭配秘製炸醬，鹹香濃郁。", c: true }, { t: "C. 這是湯麵，很清淡。", c: false }] },
+        { tag: "LEVEL 11: 遺留物品", q: "客人離開後留下手機，追上去應怎麼說？", opts: [{ t: "A. 喂！手機不要了嗎？", c: false }, { t: "B. 先生/小姐請留步！手機剛才落在桌上了，請收好。", c: true }, { t: "C. 沒拿東西不能走！", c: false }] },
+        { tag: "LEVEL 12: 完美送客", q: "送客時，得體又親切的道別是？", opts: [{ t: "A. 吃飽了就快走吧。", c: false }, { t: "B. 路上小心，別跌倒。", c: false }, { t: "C. 謝謝光臨，希望您用餐愉快，請慢走，期待再見！", c: true }] }
+    ];
+
+    // === 2. 迷宮路徑設定 (7x7 Grid) ===
+    const fullPathSequence = [
+        0, 1, 2, 9, 16, 15, 14, 21, 28, 29, 30, 23, 24, 31, 38, 39, 40, 33, 34, 41, 48
+    ];
+
+    const questionTriggers = [
+        2, 4, 6, 8, 10, 12, 14, 16, 17, 18, 19, 20
+    ];
+
+    // === 3. 遊戲邏輯 ===
+    let currentPathIndex = 0; 
+    let currentQuestionId = 0; 
+    
+    function initBoard() {
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        
+        for(let i=0; i<49; i++) {
+            let div = document.createElement('div');
+            div.className = 'cell';
+            if(fullPathSequence.includes(i)) {
+                div.classList.add('path');
+            }
+            grid.appendChild(div);
+        }
+
+        setPos('player', fullPathSequence[0]);
+        setPos('goalMarker', fullPathSequence[fullPathSequence.length-1]);
+        
+        // 重置角色為學生
+        const player = document.getElementById('player');
+        player.innerHTML = "🧑‍🎓";
+        player.style.filter = "drop-shadow(0 0 5px #ffcc00)";
+        player.style.transform = "scale(1)";
+        document.getElementById('shadowIcon').style.display = "block";
+        document.querySelector('.goal-label').style.display = "block";
+    }
+
+    function setPos(elementId, gridIndex) {
+        const row = Math.floor(gridIndex / 7);
+        const col = gridIndex % 7;
+        const el = document.getElementById(elementId);
+        el.style.top = (row * 14.2857) + '%';
+        el.style.left = (col * 14.2857) + '%';
+    }
+
+    function gameStart() {
+        document.getElementById('introPanel').style.display = 'none';
+        document.getElementById('statusPanel').style.display = 'block';
+        
+        currentPathIndex = 0;
+        currentQuestionId = 0;
+        initBoard();
+        setTimeout(moveToNextStop, 500);
+    }
+
+    function moveToNextStop() {
+        let targetPathIndex = questionTriggers[currentQuestionId];
+        if (currentQuestionId >= questions.length) {
+             targetPathIndex = fullPathSequence.length - 1;
+        }
+        
+        if(currentQuestionId < questions.length) {
+            document.getElementById('levelDisplay').innerText = questions[currentQuestionId].tag.split(':')[0];
+        } else {
+            document.getElementById('levelDisplay').innerText = "FINAL STEP";
+        }
+        
+        animateMovement(targetPathIndex);
+    }
+
+    function animateMovement(targetIndex) {
+        if (currentPathIndex < targetIndex) {
+            currentPathIndex++;
+            const gridId = fullPathSequence[currentPathIndex];
+            setPos('player', gridId);
+            setTimeout(() => {
+                animateMovement(targetIndex);
+            }, 600); 
+        } else {
+            onStopReached();
+        }
+    }
+
+    // [修正邏輯] 到達停頓點
+    function onStopReached() {
+        // 如果題目還沒答完 (例如 currentQuestionId = 11, 但總數是 12)
+        if (currentQuestionId < questions.length) {
+            popQuestion(currentQuestionId);
+        } else {
+            // 如果題目已經全部答完，且人已經在終點 (Index 48)
+            if (currentPathIndex === fullPathSequence.length - 1) {
+                gameWin();
+            }
+        }
+    }
+
+    function popQuestion(qIndex) {
+        const qData = questions[qIndex];
+        document.getElementById('qTag').innerText = qData.tag;
+        document.getElementById('qContent').innerText = qData.q;
+        
+        const optsDiv = document.getElementById('qOptions');
+        optsDiv.innerHTML = '';
+
+        qData.opts.forEach(opt => {
+            let btn = document.createElement('div');
+            btn.className = 'option-btn';
+            btn.innerHTML = `<span class="opt-badge">${opt.t.charAt(0)}</span> ${opt.t.substring(2)}`;
+            btn.onclick = () => checkAnswer(opt.c);
+            optsDiv.appendChild(btn);
+        });
+
+        document.getElementById('qModal').style.display = 'flex';
+    }
+
+    function checkAnswer(isCorrect) {
+        document.getElementById('qModal').style.display = 'none';
+        if(isCorrect) {
+            currentQuestionId++;
+            moveToNextStop();
+        } else {
+            showFail();
+        }
+    }
+
+    function showFail() {
+        const modal = document.getElementById('resultModal');
+        const card = document.getElementById('resultCard');
+        card.style.borderColor = '#ff3300'; 
+        document.getElementById('resTitle').innerText = "GAME OVER";
+        document.getElementById('resTitle').style.color = '#ff3300';
+        document.getElementById('resDesc').innerText = "服務出現重大失誤。";
+        
+        document.getElementById('resBtns').innerHTML = `
+            <button class="action-btn" style="background: #00ff66;" onclick="location.reload()">回到原點</button>
+            <button class="action-btn" style="background: #666; color: #fff;" onclick="quitGame()">轉行</button>
+        `;
+        modal.style.display = 'flex';
+    }
+
+    function quitGame() {
+        document.getElementById('resTitle').innerText = "THANKS FOR PLAYING";
+        document.getElementById('resTitle').style.color = '#00f3ff';
+        document.getElementById('resDesc').innerText = "餐飲業的大門隨時為你打開。";
+        document.getElementById('resBtns').innerHTML = `<button class="action-btn" style="background: #ffcc00; color:#000;" onclick="location.reload()">重新整理</button>`;
+    }
+
+    function gameWin() {
+        const player = document.getElementById('player');
+        
+        player.style.transition = "all 1s ease";
+        player.style.filter = "drop-shadow(0 0 20px #00ff66)";
+        
+        setTimeout(() => {
+             player.innerHTML = "😎"; 
+             document.getElementById('shadowIcon').style.display = 'none';
+             document.querySelector('.goal-label').style.display = 'none';
+             
+             triggerConfetti();
+        }, 500);
+
+        setTimeout(() => {
+            const modal = document.getElementById('resultModal');
+            const card = document.getElementById('resultCard');
+            card.style.borderColor = '#00ff66';
+            document.getElementById('resTitle').innerText = "MISSION COMPLETE!";
+            document.getElementById('resTitle').style.color = '#00ff66';
+            document.getElementById('resDesc').innerText = "恭喜！你已晉升為專業服務員。";
+            
+            document.getElementById('resBtns').innerHTML = `
+                <button class="action-btn" style="background: #ffcc00; color:#000;" onclick="location.reload()">再玩一次</button>
+            `;
+            modal.style.display = 'flex';
+        }, 1500);
+    }
+
+    function triggerConfetti() {
+        var duration = 2 * 1000;
+        var animationEnd = Date.now() + duration;
+        var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 300 };
+
+        function random(min, max) { return Math.random() * (max - min) + min; }
+
+        var interval = setInterval(function() {
+          var timeLeft = animationEnd - Date.now();
+          if (timeLeft <= 0) return clearInterval(interval);
+          var particleCount = 50 * (timeLeft / duration);
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.1, 0.3), y: Math.random() - 0.2 } }));
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.7, 0.9), y: Math.random() - 0.2 } }));
+        }, 250);
+    }
+
+    // 初始化
+    initBoard();
+
+</script>
+
+</body>
+</html>
